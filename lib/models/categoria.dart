@@ -14,6 +14,23 @@ class Categoria {
     required this.color,
   });
 
+  static final _iconos = {
+    for (final i in const [
+      Icons.restaurant_outlined,
+      Icons.directions_bus_outlined,
+      Icons.movie_outlined,
+      Icons.home_outlined,
+      Icons.school_outlined,
+      Icons.south_west,
+      Icons.shopping_bag_outlined,
+      Icons.pets_outlined,
+      Icons.sports_esports_outlined,
+      Icons.local_cafe_outlined,
+      Icons.favorite_outline,
+    ])
+      i.codePoint: i,
+  };
+
   Map<String, dynamic> toMap() => {
         'nombre': nombre,
         'iconCode': icono.codePoint,
@@ -39,11 +56,7 @@ class Categoria {
     return Categoria(
       id: doc.id,
       nombre: nombre,
-      icono: IconData(
-        // ignore: non_const_argument_for_const_parameter
-        codigo,
-        fontFamily: 'MaterialIcons',
-      ),
+      icono: _iconos[codigo] ?? Icons.category_outlined,
       color: Color(colorVal),
     );
   }

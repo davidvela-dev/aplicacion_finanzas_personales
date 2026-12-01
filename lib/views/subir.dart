@@ -1,5 +1,12 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../constants/tema.dart';
+import '../models/movimiento.dart';
+import 'edicion.dart';
+import '../services/archivos_service.dart';
+import '../viewmodels/finanzas_provider.dart';
 import '../widgets/componentes.dart';
 
 class SubirView extends StatefulWidget {
@@ -9,9 +16,91 @@ class SubirView extends StatefulWidget {
 }
 
 class _SubirViewState extends State<SubirView> {
-  String _formato = 'PDF';
-  bool _ejemplo = false;
-  bool _conciliado = false;
+  String _archivo = '';
+  String _mensaje = '';
+  bool _ocupado = false;
+  List<Movimiento> _filas = [];
+  final _seleccion = <String>{};
+
+  Future<void> _seleccionar() async {
+    setState(() {
+      _ocupado = true;
+      _mensaje = '';
+    });
+    try {
+      final resultado = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv', 'pdf'],
+        withData: true,
+      );
+      if (resultado == null || !mounted) return;
+      final archivo = resultado.files.single;
+      if (archivo.bytes == null) {
+        throw const FormatException('No se pudo leer el archivo.');
+      }
+      final filas = await leerArchivo(archivo.name, archivo.bytes!);
+      if (!mounted) return;
+      setState(() {
+        _archivo = archivo.name;
+        _filas = filas;
+        _seleccion
+          ..clear()
+          ..addAll(filas.map((m) => m.id!));
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _filas = [];
+          _archivo = '';
+          _seleccion.clear();
+          _mensaje = e is FormatException
+              ? e.message
+              : 'No se pudo abrir el archivo. Revisa que sea legible y esté sin contraseña.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _editar(Movimiento fila) async {
+    final cambio = await Navigator.push<Movimiento>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EdicionView(borrador: fila),
+      ),
+    );
+    if (cambio == null || !mounted) return;
+    setState(() => _filas[_filas.indexOf(fila)] = cambio);
+  }
+
+  Future<void> _confirmar() async {
+    setState(() => _ocupado = true);
+    try {
+      final cantidad = await context.read<FinanzasProvider>().importar(
+            _filas.where((m) => _seleccion.contains(m.id)).toList(),
+          );
+      if (!mounted) return;
+      setState(() {
+        _mensaje = cantidad == 0
+            ? 'Estos movimientos ya estaban guardados.'
+            : 'Movimientos guardados: $cantidad. Ya puedes verlos en tu historial.';
+        _filas = [];
+        _archivo = '';
+        _seleccion.clear();
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _mensaje =
+              'No se confirmó la importación. Revisa tu conexión y vuelve a intentarlo.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Estados de cuenta')),
@@ -19,137 +108,69 @@ class _SubirViewState extends State<SubirView> {
           padding: const EdgeInsets.all(24),
           children: [
             const Encabezado(
-              titulo: 'Menos captura.\nMás claridad.',
-              subtitulo: 'Una idea para el siguiente paso de Saldo.',
+              titulo: 'Importar movimientos',
+              subtitulo:
+                  'Elige un estado de cuenta y revisa las filas antes de guardarlas.',
             ),
-            Tarjeta(
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.upload_file_outlined,
-                    size: 64,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Importa tu estado de cuenta',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Elige un PDF o CSV y revisa los movimientos antes de agregarlos.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  Wrap(
-                    spacing: 12,
-                    children: [
-                      for (final formato in ['PDF', 'CSV'])
-                        ChoiceChip(
-                          label: Text(formato),
-                          selected: _formato == formato,
-                          onSelected: (_) => setState(() => _formato = formato),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: () => mostrarPendiente(
-                      context,
-                      'Seleccionar $_formato',
-                      'Se abrirá el selector de archivos para elegir un estado de cuenta $_formato. No se está leyendo ningún documento todavía.',
-                    ),
-                    icon: const Icon(Icons.folder_open_outlined),
-                    label: const Text('Seleccionar archivo'),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _ejemplo = !_ejemplo;
-                      _conciliado = false;
-                    }),
-                    child: Text(
-                      _ejemplo ? 'Ocultar ejemplo' : 'Ver ejemplo de revisión',
-                    ),
-                  ),
-                ],
+            const Text(
+              'CSV: Fecha, Concepto y Monto con signo, o Cargo y Abono. Categoría es opcional. PDF con texto: una operación por línea con fecha, concepto e importe con signo.',
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _ocupado ? null : _seleccionar,
+              icon: const Icon(Icons.upload_file),
+              label: const Text('Seleccionar archivo'),
+            ),
+            if (_ocupado) const LinearProgressIndicator(),
+            if (_mensaje.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(_mensaje),
               ),
-            ),
-            const SizedBox(height: 20),
-            if (_ejemplo)
-              Tarjeta(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            if (_filas.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(_archivo, style: Theme.of(context).textTheme.titleMedium),
+              Text('${_seleccion.length} de ${_filas.length} seleccionados'),
+              for (final m in _filas)
+                Row(
                   children: [
-                    const Text(
-                      'Vista previa de importación',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    IconButton(
+                      tooltip: 'Revisar ${m.titulo}',
+                      onPressed: _ocupado ? null : () => _editar(m),
+                      icon: const Icon(Icons.edit_outlined),
                     ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Ejemplo ilustrativo · no proviene de un archivo',
-                    ),
-                    const ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.local_cafe_outlined),
-                      title: Text('Cafetería campus'),
-                      subtitle: Text('Alimentación · 3 sep'),
-                      trailing: Text('-\$65.00'),
-                    ),
-                    const ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.directions_bus_outlined),
-                      title: Text('Recarga transporte'),
-                      subtitle: Text('Transporte · 3 sep'),
-                      trailing: Text('-\$120.00'),
-                    ),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Revisé los movimientos',
-                        style: TextStyle(fontSize: 13),
+                    Expanded(
+                      child: CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _seleccion.contains(m.id),
+                        title: Text(m.titulo),
+                        subtitle: Text(
+                          '${m.esIngreso ? '+' : '-'}${dinero(m.monto)} · ${m.categoria}\n${fechaLarga(m.fecha)}',
+                        ),
+                        onChanged: _ocupado
+                            ? null
+                            : (v) => setState(() {
+                                  if (v == true) {
+                                    _seleccion.add(m.id!);
+                                  } else {
+                                    _seleccion.remove(m.id);
+                                  }
+                                }),
                       ),
-                      value: _conciliado,
-                      onChanged: (v) =>
-                          setState(() => _conciliado = v ?? false),
-                    ),
-                    FilledButton(
-                      onPressed: () {
-                        if (!_conciliado) {
-                          aviso(
-                            context,
-                            'Primero confirma que revisaste el ejemplo.',
-                          );
-                          return;
-                        }
-                        mostrarPendiente(
-                          context,
-                          'Confirmar importación',
-                          'Se convertirán las filas reconocidas en movimientos y se guardarán en SQLite, después de revisar duplicados.',
-                        );
-                      },
-                      child: const Text('Confirmar importación'),
                     ),
                   ],
                 ),
-              ),
-            const SizedBox(height: 20),
-            const Card(
-              child: ExpansionTile(
-                key: PageStorageKey('factor-wow'),
-                leading: Icon(Icons.auto_awesome_outlined),
-                title: Text('Nuestro factor WOW'),
-                childrenPadding: EdgeInsets.fromLTRB(20, 0, 20, 20),
-                children: [
-                  Text(
-                    'Propuesta: leer un estado de cuenta PDF o CSV, reconocer sus movimientos y sugerir categorías sin vincular una cuenta bancaria.\n\nEn esta entrega solo está la interfaz. La lectura de archivos, la extracción y el guardado local se desarrollarán y evaluarán después.',
-                  ),
-                ],
-              ),
-            ),
-            const EtiquetaDemo(),
+            ],
           ],
         ),
+        bottomNavigationBar: _filas.isEmpty
+            ? null
+            : SafeArea(
+                minimum: const EdgeInsets.all(16),
+                child: FilledButton(
+                  onPressed: _ocupado || _seleccion.isEmpty ? null : _confirmar,
+                  child: const Text('Confirmar importación'),
+                ),
+              ),
       );
 }

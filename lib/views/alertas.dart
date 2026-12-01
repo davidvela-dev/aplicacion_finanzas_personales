@@ -74,7 +74,7 @@ class AlertasView extends StatelessWidget {
         final cat = entry.key;
         final limite = entry.value;
         if (limite <= 0) continue;
-        final gasto = datos.gastoCategoria(cat);
+        final gasto = datos.gastoCategoriaDelMes(cat);
         final pct = gasto / limite * 100;
         final icono = datos.categoria(cat)?.icono ??
             Icons.account_balance_wallet_outlined;
@@ -128,106 +128,109 @@ class AlertasView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Alertas')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Encabezado(
-            titulo: 'Un aviso a tiempo.',
-            subtitulo: '$sinLeer sin leer',
-          ),
-          for (final alerta in alertas)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.all(16),
-                  leading: CircleAvatar(
-                    backgroundColor: alerta.color.withValues(alpha: 0.13),
-                    child: Icon(alerta.icono, color: alerta.color),
-                  ),
-                  title: Text(
-                    alerta.titulo,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          try {
+            await datos.recargar();
+          } catch (_) {
+            if (context.mounted) {
+              aviso(context, 'No se pudo actualizar. Revisa tu conexión.');
+            }
+          }
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(24),
+          children: [
+            Encabezado(
+              titulo: 'Un aviso a tiempo.',
+              subtitulo: '$sinLeer sin leer',
+            ),
+            for (final alerta in alertas)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Card(
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(16),
+                    leading: CircleAvatar(
+                      backgroundColor: alerta.color.withValues(alpha: 0.13),
+                      child: Icon(alerta.icono, color: alerta.color),
                     ),
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 7),
-                    child: Text(
-                      alerta.detalle,
-                      style: const TextStyle(fontSize: 12),
+                    title: Text(
+                      alerta.titulo,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
                     ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: Text(
+                        alerta.detalle,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    trailing: Icon(
+                      datos.alertasLeidas.contains(alerta.id)
+                          ? Icons.done
+                          : Icons.circle,
+                      size: datos.alertasLeidas.contains(alerta.id) ? 18 : 8,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    onTap: () {
+                      datos.leerAlerta(alerta.id);
+                      aviso(context, 'Alerta marcada como leída.');
+                    },
                   ),
-                  trailing: Icon(
-                    datos.alertasLeidas.contains(alerta.id)
-                        ? Icons.done
-                        : Icons.circle,
-                    size: datos.alertasLeidas.contains(alerta.id) ? 18 : 8,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  onTap: () {
-                    datos.leerAlerta(alerta.id);
-                    aviso(context, 'Alerta marcada como leída.');
-                  },
                 ),
               ),
+            const SizedBox(height: 16),
+            const Text(
+              'PREFERENCIAS',
+              style: TextStyle(fontSize: 11, letterSpacing: 1.3),
             ),
-          const SizedBox(height: 16),
-          const Text(
-            'PREFERENCIAS',
-            style: TextStyle(fontSize: 11, letterSpacing: 1.3),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: const Text(
-                    'Aviso al acercarse al límite',
-                    style: TextStyle(fontSize: 14),
+            const SizedBox(height: 12),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text(
+                      'Aviso al acercarse al límite',
+                      style: TextStyle(fontSize: 14),
+                    ),
+                    value: datos.avisarLimite,
+                    onChanged: datos.cambiarAviso,
                   ),
-                  value: datos.avisarLimite,
-                  onChanged: datos.cambiarAviso,
-                ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Umbral de aviso'),
-                      Text(
-                        '${datos.umbral.round()}%',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.bold,
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Umbral de aviso'),
+                        Text(
+                          '${datos.umbral.round()}%',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                Slider(
-                  value: datos.umbral,
-                  min: 50,
-                  max: 100,
-                  divisions: 10,
-                  label: '${datos.umbral.round()}%',
-                  onChanged: datos.avisarLimite ? datos.cambiarUmbral : null,
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text(
-                    'Recordatorio diario',
-                    style: TextStyle(fontSize: 14),
+                  Slider(
+                    value: datos.umbral,
+                    min: 50,
+                    max: 100,
+                    divisions: 10,
+                    label: '${datos.umbral.round()}%',
+                    onChanged: datos.avisarLimite ? datos.cambiarUmbral : null,
                   ),
-                  value: datos.recordatorio,
-                  onChanged: datos.cambiarRecordatorio,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

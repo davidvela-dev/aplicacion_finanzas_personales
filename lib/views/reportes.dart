@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/tema.dart';
+import '../services/archivos_service.dart';
 import '../viewmodels/finanzas_provider.dart';
 import '../widgets/componentes.dart';
 import '../widgets/graficas.dart';
@@ -18,8 +19,16 @@ class _ReportesViewState extends State<ReportesView> {
   @override
   Widget build(BuildContext context) {
     final datos = context.watch<FinanzasProvider>();
-    final categorias =
-        datos.categorias.where((c) => c.nombre != 'Ingreso').toList();
+    final nombres = datos.movimientos
+        .where((m) => !m.esIngreso)
+        .map((m) => m.categoria)
+        .toSet()
+        .toList()
+      ..sort();
+    final categorias = [
+      for (final nombre in nombres)
+        (nombre: nombre, color: datos.categoria(nombre)?.color ?? Colores.azul),
+    ];
 
     final List<({String etiqueta, double monto})> serie = switch (_periodo) {
       'Trimestre' => datos
@@ -56,11 +65,7 @@ class _ReportesViewState extends State<ReportesView> {
           subtitulo: 'Conoce tus hábitos, paso a paso.',
           accion: IconButton(
             tooltip: 'Exportar historial',
-            onPressed: () => mostrarPendiente(
-              context,
-              'Exportar historial',
-              'Se generará un archivo CSV con los movimientos del periodo seleccionado.',
-            ),
+            onPressed: () => compartirHistorial(context, datos.movimientos),
             icon: const Icon(Icons.ios_share),
           ),
         ),
@@ -85,9 +90,9 @@ class _ReportesViewState extends State<ReportesView> {
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               const SizedBox(height: 4),
-              Text(
-                '${mesLargo(ahora)} · toca la gráfica para explorar',
-                style: const TextStyle(fontSize: 11),
+              const Text(
+                'Todo el historial · toca la gráfica para explorar',
+                style: TextStyle(fontSize: 11),
               ),
               Stack(
                 alignment: Alignment.center,

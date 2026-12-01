@@ -6,27 +6,6 @@ import '../constants/tema.dart';
 import '../models/movimiento.dart';
 import '../viewmodels/finanzas_provider.dart';
 
-Future<void> mostrarPendiente(
-  BuildContext context,
-  String titulo,
-  String texto,
-) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(titulo),
-        content: Text(
-          '$texto\n\nFuncionalidad pendiente para la siguiente entrega.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Entendido'),
-          ),
-        ],
-      ),
-    );
-
 void aviso(BuildContext context, String texto) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
 
@@ -115,23 +94,6 @@ class Encabezado extends StatelessWidget {
             ),
             accion ?? const SizedBox.shrink(),
           ],
-        ),
-      );
-}
-
-class EtiquetaDemo extends StatelessWidget {
-  const EtiquetaDemo({super.key});
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 8),
-        child: Text(
-          'VISTA PREVIA · DATOS DE EJEMPLO',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 10,
-            letterSpacing: 1.5,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
         ),
       );
 }

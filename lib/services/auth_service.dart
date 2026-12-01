@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'device_service.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 /// Capa de acceso a Firebase Authentication.
 /// Las vistas solo llaman a estos métodos; así la lógica de Firebase
@@ -47,24 +47,31 @@ class AuthService {
     final user = cred.user!;
     await user.updateDisplayName(nombre.trim());
 
-    // Guardar perfil inmediatamente en Firestore (requerimiento Entrega 2).
-    final deviceToken = await DeviceService.tokenDispositivo();
-    await FirebaseFirestore.instance.collection('usuarios').doc(user.uid).set({
-      'nombre': nombre.trim(),
-      'email': correo.trim(),
-      'deviceToken': deviceToken,
-      'fotoPath': null,
-      'umbral': 80.0,
-      'modoOscuro': false,
-      'ocultarMontos': false,
-      'avisarLimite': true,
-      'recordatorio': false,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-
+    await asegurarPerfil(user, nombre: nombre.trim());
     await user.sendEmailVerification();
     await user.reload();
     return _auth.currentUser ?? user;
+  }
+
+  static Future<void> asegurarPerfil(User user, {String? nombre}) async {
+    final db = FirebaseFirestore.instance;
+    final perfil = db.collection('usuarios').doc(user.uid);
+    await db.runTransaction((tx) async {
+      final actual = await tx.get(perfil);
+      tx.set(
+        perfil,
+        {
+          if (!actual.exists ||
+              actual.data()?['nombre'] == null ||
+              nombre != null)
+            'nombre': nombre ?? nombreDe(user),
+          'email': user.email ?? '',
+          if (actual.data()?['createdAt'] == null)
+            'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    });
   }
 
   static GoogleAuthProvider _proveedorGoogle() =>
@@ -73,11 +80,20 @@ class AuthService {
   /// Inicio de sesión con Google mediante el flujo OAuth de Firebase.
   /// En web usa ventana emergente; en Android/iOS el flujo nativo del SDK.
   static Future<User> iniciarConGoogle() async {
-    final proveedor = _proveedorGoogle();
     final cred = kIsWeb
-        ? await _auth.signInWithPopup(proveedor)
-        : await _auth.signInWithProvider(proveedor);
+        ? await _auth.signInWithPopup(_proveedorGoogle())
+        : await _auth.signInWithCredential(await _credencialGoogle());
     return cred.user!;
+  }
+
+  static Future<OAuthCredential> _credencialGoogle() async {
+    final cuenta = await GoogleSignIn().signIn();
+    if (cuenta == null) throw FirebaseAuthException(code: 'canceled');
+    final tokens = await cuenta.authentication;
+    return GoogleAuthProvider.credential(
+      idToken: tokens.idToken,
+      accessToken: tokens.accessToken,
+    );
   }
 
   /// True si la cuenta actual fue creada/vinculada con Google.
@@ -92,7 +108,7 @@ class AuthService {
     if (kIsWeb) {
       await user.reauthenticateWithPopup(proveedor);
     } else {
-      await user.reauthenticateWithProvider(proveedor);
+      await user.reauthenticateWithCredential(await _credencialGoogle());
     }
   }
 

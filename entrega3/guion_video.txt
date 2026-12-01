@@ -1,0 +1,33 @@
+SALDO · GUION PARA LAS TRES VOCES
+Duración de la base: 4 minutos y 30 segundos. El recorrido usa una cuenta de prueba y dos estados de cuenta ficticios. Cada integrante puede decirlo con sus palabras. El cambio de voz coincide con los tiempos de la edición.
+
+00:00–00:22 · VITTORIO CATINO · Presentación
+“Somos Vittorio Catino, David Valdez Martinez y David Vela. Hicimos Saldo para algo que nos pasa seguido: sabemos que entró dinero, pero al final del mes cuesta recordar en qué se gastó. En esta prueba vamos a empezar con una cuenta, cargar dos archivos y comprobar el saldo con sus propios movimientos. La app está hecha en Flutter y usamos Firebase para la sesión y los datos.”
+
+00:22–00:50 · VITTORIO CATINO · Registro y sesión
+“Al crear la cuenta, Firebase Authentication identifica al usuario. El UID nos dice qué documentos de Firestore consultar. Por eso cada quien ve su propio historial. Flutter escucha los cambios de sesión y Provider conecta las pantallas con los datos. Al entrar por primera vez, el balance de esta cuenta está en cero. Más adelante veremos exactamente qué operaciones lo cambian.”
+
+00:50–01:13 · DAVID VELA · Foto y notificaciones
+“En Ajustes toco Cambiar foto. La galería del iPhone me deja elegir una imagen y las flores aparecen en el perfil. La copia se guarda en el teléfono. En esta misma pantalla se ve que el dispositivo quedó registrado. Con el permiso del sistema, Firebase Messaging nos entrega el token y la app lo guarda en el perfil del usuario.”
+
+01:13–01:48 · DAVID VALDEZ MARTINEZ · Importar el CSV
+“Este es el factor WOW. En lugar de registrar cada gasto a mano, abro Estados de cuenta y elijo un archivo. El CSV de noviembre trae una beca de dos mil quinientos pesos y tres gastos: supermercado, transporte y cine. Saldo lee la fecha, el concepto y el importe. Aquí todavía puedo desmarcar una fila o abrir el lápiz para corregirla. La escritura en la base ocurre cuando confirmo.”
+
+01:48–02:15 · DAVID VALDEZ MARTINEZ · PDF y duplicados
+“El segundo archivo es un PDF con texto. Trae una venta de libros por trescientos cincuenta pesos y material escolar por setenta. Se guardan dos movimientos más. Si repito exactamente el mismo archivo, el identificador de cada fila vuelve a ser el mismo. Firestore comprueba cuáles ya existen y conserva mis correcciones. Para un estado escaneado o con columnas ambiguas usamos el CSV.”
+
+02:15–02:45 · VITTORIO CATINO · Comprobar los seis movimientos
+“En el historial ya aparecen las seis operaciones. Las dos entradas suman dos mil ochocientos cincuenta pesos. Los cuatro gastos suman quinientos noventa y cinco con cincuenta. La diferencia son dos mil doscientos cincuenta y cuatro pesos con cincuenta, justo el balance que vemos en Inicio. Cuando edito la categoría de material escolar, el movimiento conserva su importe y sigue en la misma cuenta.”
+
+02:45–03:18 · DAVID VELA · Presupuestos y alertas
+“Voy a poner un límite de cuatrocientos pesos para alimentación. El supermercado de noviembre costó trescientos veinte con cincuenta. Eso ya supera el umbral del ochenta por ciento, así que aparece una alerta en la aplicación. El presupuesto usa el mes en curso. En cambio, el balance general incluye las operaciones de ambos archivos. Esa diferencia explica por qué no tomamos todos los gastos del historial para esta alerta.”
+
+03:18–03:55 · DAVID VALDEZ MARTINEZ · Reportes y exportación
+“En Reportes se ve cuánto representa cada categoría. Alimentación es la parte más grande por el gasto del supermercado. Desde aquí o desde Ajustes puedo exportar los movimientos. Se crea un CSV y el teléfono abre su menú para guardarlo o compartirlo. Lo que compartimos es el historial de esta cuenta. En Movimientos, Categorías y Alertas también podemos deslizar hacia abajo para volver a consultar los datos.”
+
+03:55–04:30 · DAVID VELA, VITTORIO CATINO Y DAVID VALDEZ MARTINEZ · Negocio y cierre
+David Vela: “Propondríamos un plan gratuito para capturar gastos y presupuestos. Un plan de pago podría ofrecer importaciones frecuentes y reportes avanzados para quien hoy hace ese trabajo a mano.”
+Vittorio: “Antes de fijar un precio mediríamos cuánto tiempo ahorra una persona al mes y cuánto cuesta atenderla. La app que mostramos es el proyecto de clase.”
+David Valdez: “Nuestro resultado se ve en el historial: dos archivos, seis movimientos y un saldo que podemos comprobar. Gracias.”
+
+Antes de entregar, escuchen el video exportado con audífonos. Comprueben que las tres voces se oyen y que el enlace se reproduce en una ventana privada. Los tres suben el mismo PDF con la liga al video narrado.

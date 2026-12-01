@@ -47,7 +47,7 @@ class InicioView extends StatelessWidget {
                   ),
                   SizedBox(width: 8),
                   Text(
-                    'BALANCE DEL MES',
+                    'BALANCE TOTAL',
                     style: TextStyle(
                       color: Color(0xFFB4D3C7),
                       fontSize: 11,

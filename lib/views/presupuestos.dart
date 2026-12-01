@@ -101,7 +101,7 @@ class PresupuestosView extends StatelessWidget {
   Widget build(BuildContext context) {
     final datos = context.watch<FinanzasProvider>();
     final porcentaje =
-        datos.limiteTotal == 0 ? 0.0 : datos.gastos / datos.limiteTotal;
+        datos.limiteTotal == 0 ? 0.0 : datos.gastoMesActual / datos.limiteTotal;
 
     return ListView(
       padding: const EdgeInsets.all(24),
@@ -128,7 +128,7 @@ class PresupuestosView extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      dinero(datos.gastos),
+                      dinero(datos.gastoMesActual),
                       style: const TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
@@ -220,7 +220,7 @@ class _Presupuesto extends StatelessWidget {
   Widget build(BuildContext context) {
     final datos = context.watch<FinanzasProvider>();
     final categoria = datos.categoria(nombre);
-    final gasto = datos.gastoCategoria(nombre);
+    final gasto = datos.gastoCategoriaDelMes(nombre);
     final excedido = gasto > limite;
     final colorCat = categoria?.color ?? Colores.azul;
     final iconoCat = categoria?.icono ?? Icons.help_outline;

@@ -8,10 +8,43 @@ import '../models/categoria.dart';
 import '../models/movimiento.dart';
 import '../models/usuario.dart';
 import '../services/auth_service.dart';
+import '../services/device_service.dart';
 import '../services/profile_photo_service.dart';
 
 class FinanzasProvider extends ChangeNotifier {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  final dispositivo = DeviceService();
+
+  Future<void> recargar() async {
+    if (esDemo) return;
+    final perfil = _db.collection('usuarios').doc(_uid);
+    const servidor = GetOptions(source: Source.server);
+    await Future.wait([
+      perfil.get(servidor),
+      for (final nombre in ['movimientos', 'categorias', 'presupuestos'])
+        perfil.collection(nombre).get(servidor),
+    ]);
+  }
+
+  Future<int> importar(List<Movimiento> filas) async {
+    if (esDemo || filas.isEmpty || filas.length > 250) {
+      throw StateError(
+        'Selecciona entre 1 y 250 movimientos con tu sesión abierta.',
+      );
+    }
+    final col = _db.collection('usuarios').doc(_uid).collection('movimientos');
+    return _db.runTransaction((tx) async {
+      final nuevos = <Movimiento>[];
+      for (final fila in filas) {
+        if (!(await tx.get(col.doc(fila.id!))).exists) nuevos.add(fila);
+      }
+      for (final fila in nuevos) {
+        tx.set(col.doc(fila.id!), fila.toMap());
+      }
+      return nuevos.length;
+    });
+  }
 
   String? _uid;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
@@ -68,6 +101,19 @@ class FinanzasProvider extends ChangeNotifier {
     } catch (_) {
       return null;
     }
+  }
+
+  double gastoCategoriaDelMes(String categoria) {
+    final ahora = DateTime.now();
+    return movimientos
+        .where(
+          (m) =>
+              !m.esIngreso &&
+              m.categoria == categoria &&
+              m.fecha.year == ahora.year &&
+              m.fecha.month == ahora.month,
+        )
+        .fold(0.0, (total, m) => total + m.monto);
   }
 
   double get limiteTotal => presupuestos.values.fold(0.0, (p, c) => p + c);
@@ -173,7 +219,20 @@ class FinanzasProvider extends ChangeNotifier {
   // ---- Ciclo de vida ----
   void bind(String uid) {
     if (_uid == uid) return;
+    _unbind();
+    if (uid.isEmpty) return;
     _uid = uid;
+    final user = AuthService.usuario;
+    if (user != null) {
+      AuthService.asegurarPerfil(user).then((_) {
+        if (_uid == uid) dispositivo.vincular(uid, notifyListeners);
+      }).catchError((Object e) {
+        if (_uid == uid) {
+          error = 'No se pudo sincronizar el perfil.';
+          notifyListeners();
+        }
+      });
+    }
     cargando = true;
     notifyListeners();
 
@@ -186,11 +245,19 @@ class FinanzasProvider extends ChangeNotifier {
   void _suscribirPerfil(String uid) {
     _userSub?.cancel();
     if (uid.isEmpty) return;
-    _userSub = _db.collection('usuarios').doc(uid).snapshots().listen((snap) {
-      if (!snap.exists) return;
-      usuario = Usuario.fromMap(uid, snap.data()!);
-      notifyListeners();
-    });
+    _userSub = _db.collection('usuarios').doc(uid).snapshots().listen(
+      (snap) {
+        if (_uid != uid || !snap.exists) return;
+        usuario = Usuario.fromMap(uid, snap.data()!);
+        notifyListeners();
+      },
+      onError: (Object e) {
+        if (_uid == uid) {
+          error = 'No se pudo cargar el perfil.';
+          notifyListeners();
+        }
+      },
+    );
   }
 
   void _suscribirMovimientos(String uid) {
@@ -453,11 +520,16 @@ class FinanzasProvider extends ChangeNotifier {
   Future<void> setNombre(String v) => _updatePerfil({'nombre': v.trim()});
 
   Future<void> actualizarFoto(String? nuevoPath) async {
-    final anterior = usuario?.fotoPath;
-    if (anterior != null && anterior != nuevoPath) {
-      await ProfilePhotoService.eliminar(anterior);
+    final uid = _uid;
+    if (uid == null || uid.isEmpty) {
+      throw StateError('Inicia sesión para guardar la foto.');
     }
-    await _updatePerfil({'fotoPath': nuevoPath});
+    final anterior = usuario?.fotoPath;
+    await _db
+        .collection('usuarios')
+        .doc(uid)
+        .set({'fotoPath': nuevoPath}, SetOptions(merge: true));
+    if (anterior != nuevoPath) await ProfilePhotoService.eliminar(anterior);
   }
 
   Future<void> _updatePerfil(Map<String, dynamic> data) async {
@@ -484,8 +556,9 @@ class FinanzasProvider extends ChangeNotifier {
 
   // ---- Cuenta ----
   Future<void> cerrarSesion() async {
-    _unbind();
+    await dispositivo.desvincular();
     await AuthService.cerrarSesion();
+    _unbind();
   }
 
   Future<void> eliminarCuenta() async {
@@ -512,12 +585,13 @@ class FinanzasProvider extends ChangeNotifier {
     if (existing.docs.isNotEmpty) return;
     final batch = _db.batch();
     for (final c in _categoriasPorDefecto) {
-      batch.set(col.doc(), c.toMap());
+      batch.set(col.doc(c.nombre), c.toMap());
     }
     await batch.commit();
   }
 
   void _unbind() {
+    dispositivo.cancelar();
     _userSub?.cancel();
     _movSub?.cancel();
     _catSub?.cancel();
@@ -540,6 +614,7 @@ class FinanzasProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    dispositivo.cancelar();
     _userSub?.cancel();
     _movSub?.cancel();
     _catSub?.cancel();

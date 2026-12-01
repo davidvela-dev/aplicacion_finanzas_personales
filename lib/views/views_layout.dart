@@ -109,7 +109,6 @@ class _ViewsLayoutState extends State<ViewsLayout> {
                     Navigator.pushNamed(context, item.$3);
                   },
                 ),
-              const EtiquetaDemo(),
             ],
           ),
         ),
