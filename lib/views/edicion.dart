@@ -7,7 +7,8 @@ import '../viewmodels/finanzas_provider.dart';
 import '../widgets/componentes.dart';
 
 class EdicionView extends StatefulWidget {
-  const EdicionView({super.key});
+  const EdicionView({super.key, this.borrador});
+  final Movimiento? borrador;
   @override
   State<EdicionView> createState() => _EdicionViewState();
 }
@@ -21,12 +22,14 @@ class _EdicionViewState extends State<EdicionView> {
   DateTime _fecha = DateTime.now();
   Movimiento? _anterior;
   bool _cargado = false;
+  bool _guardando = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_cargado) return;
-    _anterior = ModalRoute.of(context)?.settings.arguments as Movimiento?;
+    _anterior = widget.borrador ??
+        ModalRoute.of(context)?.settings.arguments as Movimiento?;
     final anterior = _anterior;
     if (anterior != null) {
       _monto.text = anterior.monto.toStringAsFixed(2);
@@ -45,19 +48,29 @@ class _EdicionViewState extends State<EdicionView> {
     super.dispose();
   }
 
-  void _guardar() async {
-    if (!_formulario.currentState!.validate()) return;
-    await context.read<FinanzasProvider>().guardarMovimiento(
-          Movimiento(
-            id: _anterior?.id, // Clave para actualizar en Firebase
-            titulo: _nota.text.trim(),
-            categoria: _esIngreso ? 'Ingreso' : _categoria,
-            monto: double.parse(_monto.text.replaceAll(',', '.')),
-            fecha: _fecha,
-            esIngreso: _esIngreso,
-          ),
-        );
-    if (mounted) Navigator.pop(context);
+  Future<void> _guardar() async {
+    if (_guardando || !_formulario.currentState!.validate()) return;
+    final m = Movimiento(
+      id: _anterior?.id,
+      titulo: _nota.text.trim(),
+      categoria: _esIngreso ? 'Ingreso' : _categoria,
+      monto: double.parse(_monto.text.replaceAll(',', '.')),
+      fecha: _fecha,
+      esIngreso: _esIngreso,
+    );
+    if (widget.borrador != null) {
+      Navigator.pop(context, m);
+      return;
+    }
+    setState(() => _guardando = true);
+    try {
+      await context.read<FinanzasProvider>().guardarMovimiento(m);
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) aviso(context, 'No se pudo guardar. Revisa tu conexión.');
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
   }
 
   Future<void> _borrar() async {
@@ -88,10 +101,15 @@ class _EdicionViewState extends State<EdicionView> {
     final datos = context.watch<FinanzasProvider>();
     return Scaffold(
       appBar: AppBar(
-        title:
-            Text(_anterior == null ? 'Nuevo movimiento' : 'Editar movimiento'),
+        title: Text(
+          widget.borrador != null
+              ? 'Revisar movimiento'
+              : _anterior == null
+                  ? 'Nuevo movimiento'
+                  : 'Editar movimiento',
+        ),
         actions: [
-          if (_anterior != null)
+          if (_anterior != null && widget.borrador == null)
             IconButton(
               tooltip: 'Eliminar',
               onPressed: _borrar,
@@ -102,9 +120,11 @@ class _EdicionViewState extends State<EdicionView> {
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(24, 12, 24, 12),
         child: FilledButton.icon(
-          onPressed: _guardar,
+          onPressed: _guardando ? null : _guardar,
           icon: const Icon(Icons.check),
-          label: const Text('Guardar'),
+          label: Text(
+            widget.borrador == null ? 'Guardar' : 'Aplicar a la revisión',
+          ),
         ),
       ),
       body: Form(
@@ -139,7 +159,7 @@ class _EdicionViewState extends State<EdicionView> {
               ),
               validator: (v) {
                 final monto = double.tryParse((v ?? '').replaceAll(',', '.'));
-                return monto == null || monto <= 0
+                return monto == null || !monto.isFinite || monto <= 0
                     ? 'Escribe un monto válido'
                     : null;
               },
@@ -186,8 +206,13 @@ class _EdicionViewState extends State<EdicionView> {
                   final fecha = await showDatePicker(
                     context: context,
                     initialDate: _fecha,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2035),
+                    firstDate:
+                        DateTime(_fecha.year < 1900 ? _fecha.year : 1900),
+                    lastDate: DateTime(
+                      _fecha.year > 2100 ? _fecha.year : 2100,
+                      12,
+                      31,
+                    ),
                   );
                   if (fecha != null && mounted) setState(() => _fecha = fecha);
                 },

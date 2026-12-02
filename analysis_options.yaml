@@ -2,6 +2,7 @@ include: package:flutter_lints/flutter.yaml # analisis estatico
 
 analyzer: # configuracion del motor de analisis de dart
   exclude: # carpetas ignoradas
+    - entrega1/** # copia histórica de la primera entrega
     - build/**
     - android/**
     - ios/**

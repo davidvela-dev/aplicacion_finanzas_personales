@@ -7,6 +7,9 @@ service cloud.firestore {
       match /movimientos/{docId} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
       }
+      match /presupuestos/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
       match /categorias/{docId} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
       }

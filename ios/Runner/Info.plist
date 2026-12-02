@@ -2,6 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Elige una foto para tu perfil de Saldo.</string>
+	<key>GIDClientID</key>
+	<string>1000856025383-71h1qrc1vnsbn73fbji7iav27gfhbgvk.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLSchemes</key><array>
+		<string>com.googleusercontent.apps.1000856025383-71h1qrc1vnsbn73fbji7iav27gfhbgvk</string>
+	</array></dict></array>
+	<key>UIBackgroundModes</key><array><string>remote-notification</string></array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

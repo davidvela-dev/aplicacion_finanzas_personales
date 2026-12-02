@@ -79,11 +79,12 @@ class _AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<_AuthGate> {
   String? _boundUid;
+  final _sesion = FirebaseAuth.instance.authStateChanges();
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
+      stream: _sesion,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
@@ -113,6 +114,7 @@ class _AuthGateState extends State<_AuthGate> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
               context.read<FinanzasProvider>().bind(user.uid);
+              navigatorKey.currentState?.popUntil((r) => r.isFirst);
             }
           });
         }

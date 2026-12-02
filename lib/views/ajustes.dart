@@ -1,4 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../services/profile_photo_service.dart';
+import '../services/archivos_service.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/rutas.dart';
@@ -23,10 +27,7 @@ class AjustesView extends StatelessWidget {
           Tarjeta(
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 26,
-                  child: Text(datos.nombre.substring(0, 1).toUpperCase()),
-                ),
+                _FotoPerfil(ruta: datos.fotoPath),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -40,7 +41,7 @@ class AjustesView extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        AuthService.usuario?.email ?? 'Perfil de demostración',
+                        AuthService.usuario?.email ?? datos.email,
                         style: const TextStyle(fontSize: 12),
                       ),
                     ],
@@ -100,6 +101,11 @@ class AjustesView extends StatelessWidget {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.pushNamed(context, Rutas.subir),
                 ),
+                ListTile(
+                  leading: const Icon(Icons.phonelink_ring),
+                  title: const Text('Notificaciones del dispositivo'),
+                  subtitle: Text(datos.dispositivo.estado),
+                ),
                 if (AuthService.usuario != null &&
                     !AuthService.usuario!.emailVerified)
                   ListTile(
@@ -116,11 +122,7 @@ class AjustesView extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.ios_share),
                   title: const Text('Exportar mis movimientos'),
-                  onTap: () => mostrarPendiente(
-                    context,
-                    'Exportar datos',
-                    'Se creará un archivo CSV con tu historial para compartirlo o respaldarlo.',
-                  ),
+                  onTap: () => compartirHistorial(context, datos.movimientos),
                 ),
               ],
             ),
@@ -134,7 +136,7 @@ class AjustesView extends StatelessWidget {
               childrenPadding: EdgeInsets.fromLTRB(20, 0, 20, 20),
               children: [
                 Text(
-                  'Saldo es una app de finanzas personales para estudiantes y jóvenes profesionistas.\n\nEntrega 1: interfaz y navegación. Los datos son de ejemplo y los cambios duran solo mientras la app está abierta.\n\nEquipo: David Valdez Martinez, Vittorio Catino y David Vela.\n\nVersión 1.0.0',
+                  'Saldo es una app de finanzas personales para estudiantes y jóvenes profesionistas.\n\nOrganiza ingresos, gastos y presupuestos. Revisa tus estados de cuenta antes de guardar los movimientos en tu cuenta.\n\nEquipo: David Valdez Martinez, Vittorio Catino y David Vela.\n\nVersión 3.0.0',
                 ),
               ],
             ),
@@ -162,22 +164,20 @@ class AjustesView extends StatelessWidget {
                 ),
               );
               if (salir == true && context.mounted) {
-                await AuthService.cerrarSesion();
-                if (!context.mounted) return;
-                context.read<FinanzasProvider>().cerrarSesion();
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  Rutas.login,
-                  (_) => false,
-                );
+                try {
+                  await datos.cerrarSesion();
+                } catch (_) {
+                  if (context.mounted) {
+                    aviso(
+                      context,
+                      'No se pudo cerrar la sesión. Revisa tu conexión.',
+                    );
+                  }
+                }
               }
             },
             icon: const Icon(Icons.logout),
-            label: Text(
-              AuthService.usuario == null
-                  ? 'Cerrar sesión de muestra'
-                  : 'Cerrar sesión',
-            ),
+            label: const Text('Cerrar sesión'),
           ),
           if (AuthService.usuario != null)
             TextButton.icon(
@@ -204,13 +204,6 @@ class AjustesView extends StatelessWidget {
                 if (borrar != true || !context.mounted) return;
                 try {
                   await AuthService.eliminarCuenta();
-                  if (!context.mounted) return;
-                  context.read<FinanzasProvider>().cerrarSesion();
-                  Navigator.pushNamedAndRemoveUntil(
-                    context,
-                    Rutas.login,
-                    (_) => false,
-                  );
                 } catch (e) {
                   if (context.mounted) aviso(context, AuthService.mensaje(e));
                 }
@@ -218,9 +211,81 @@ class AjustesView extends StatelessWidget {
               icon: const Icon(Icons.delete_forever_outlined),
               label: const Text('Eliminar cuenta'),
             ),
-          const EtiquetaDemo(),
         ],
       ),
     );
   }
+}
+
+class _FotoPerfil extends StatefulWidget {
+  const _FotoPerfil({required this.ruta});
+  final String? ruta;
+  @override
+  State<_FotoPerfil> createState() => _FotoPerfilState();
+}
+
+class _FotoPerfilState extends State<_FotoPerfil> {
+  bool guardando = false;
+  late Future<File?> foto;
+  @override
+  void initState() {
+    super.initState();
+    foto = ProfilePhotoService.buscar(widget.ruta);
+  }
+
+  @override
+  void didUpdateWidget(_FotoPerfil anterior) {
+    super.didUpdateWidget(anterior);
+    if (widget.ruta != anterior.ruta) {
+      foto = ProfilePhotoService.buscar(widget.ruta);
+    }
+  }
+
+  Future<void> elegir() async {
+    setState(() => guardando = true);
+    final datos = context.read<FinanzasProvider>();
+    final uid = datos.uid;
+    try {
+      final seleccion = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 700,
+        imageQuality: 85,
+      );
+      if (seleccion == null || !mounted || datos.uid != uid) return;
+      final archivo = await ProfilePhotoService.guardar(File(seleccion.path));
+      if (!mounted || datos.uid != uid) {
+        await archivo.delete();
+        return;
+      }
+      await datos.actualizarFoto(archivo.uri.pathSegments.last);
+    } catch (_) {
+      if (mounted) aviso(context, 'No se pudo guardar la foto.');
+    } finally {
+      if (mounted) setState(() => guardando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: guardando ? null : elegir,
+            child: FutureBuilder<File?>(
+              future: foto,
+              builder: (context, snap) => CircleAvatar(
+                radius: 30,
+                backgroundImage:
+                    snap.data == null ? null : FileImage(snap.data!),
+                child:
+                    snap.data == null ? const Icon(Icons.person_outline) : null,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: guardando ? null : elegir,
+            child: const Text('Cambiar foto'),
+          ),
+        ],
+      );
 }

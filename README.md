@@ -1,25 +1,26 @@
 ![Flutter](https://img.shields.io/badge/Flutter-%2302569B.svg?style=for-the-badge&logo=Flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-%230175C2.svg?style=for-the-badge&logo=dart&logoColor=white)
-![SQLite](https://img.shields.io/badge/sqlite-%2307405e.svg?style=for-the-badge&logo=sqlite&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-%233DDC84.svg?style=for-the-badge&logo=android&logoColor=white)
 ![iOS](https://img.shields.io/badge/iOS-%23000000.svg?style=for-the-badge&logo=ios&logoColor=white)
 ![Git](https://img.shields.io/badge/git-%23F05033.svg?style=for-the-badge&logo=git&logoColor=white)
 
 # Aplicacion de Finanzas Personales
 
-## Entrega 1: Saldo
+## Saldo · Entrega 3
 
-La interfaz de la primera entrega está en la rama `entrega1-finanzas`.
-Recorrido, alcance, paquetes, pendientes y explicación del código en
-[docs/entrega1.md](docs/entrega1.md).
+La aplicación móvil utiliza Firebase Authentication y Cloud Firestore del proyecto del equipo. Desde Ajustes puedes cambiar la foto y abrir Estados de cuenta. El historial se exporta a CSV desde Ajustes y Reportes. En `entrega3/demo/` hay dos archivos de prueba con operaciones ficticias.
 
-Antes de cada commit y push: `dart format .`, `flutter analyze`, `flutter test`.
-Activar los hooks locales con `git config core.hooksPath .githooks`.
+Para ejecutar la app, usa `flutter pub get` y `flutter run` en Android o iOS. Antes de cada commit y push ejecuta `dart format .`, `flutter analyze` y `flutter test`, en ese orden. Las reglas en `firestore.rules` limitan el acceso al UID de la sesión.
 
-El resto de este README conserva la propuesta completa del equipo. SQLite,
-importación bancaria y notificaciones pertenecen a las etapas posteriores.
+El [reporte de revisión](entrega3/reporte_entrega3_borrador.pdf) reúne el alcance, el modelo de negocio, las pruebas y las conclusiones propuestas. El [guion para las tres voces](entrega3/guion_video.txt) acompaña la grabación de pantalla. Las conclusiones se pueden revisar en [este archivo](entrega3/conclusiones.json). Una vez revisadas y grabado el video del equipo, genera el PDF para Canvas con ReportLab instalado:
 
-Aplicacion movil multiplataforma diseñada para ayudar a estudiantes y jovenes profesionistas a registrar, organizar y visualizar sus ingresos y gastos diarios de manera intuitiva y sin necesidad de conexion a internet
+```sh
+python3 scripts/generar_reporte3.py --video 'LIGA_HTTPS_DEL_VIDEO'
+```
+
+La prueba de integración usa Firebase Emulator Suite. En una terminal ejecuta `firebase emulators:start --only auth,firestore --project proyecto-dispositivos-mo-ef110` y en otra `flutter test integration_test/recorrido_test.dart -d ID_DEL_SIMULADOR_IOS`. Para Android Emulator agrega `--dart-define=SALDO_EMULATOR_HOST=10.0.2.2`. El flujo normal de la app usa el proyecto Firebase del equipo.
+
+La primera etapa se conserva en [la documentación de entrega 1](docs/entrega1.md). Las secciones siguientes presentan la propuesta original del equipo.
 
 ## 1- Autores del Proyecto
 * David Valdez Martinez

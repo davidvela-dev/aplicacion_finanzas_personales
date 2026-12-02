@@ -1,0 +1,14 @@
+[
+  {
+    "nombre": "David Valdez Martinez",
+    "texto": "En la segunda entrega me costó entender cómo la pantalla se entera de un cambio en la base. En esta fase lo vi con un caso concreto: al confirmar cuatro filas del CSV, los cuatro movimientos aparecen en el historial y cambia el balance. Lo más delicado fue distinguir entre revisar una fila y guardarla. Me gustaría probar el recorrido con alguien que use la app por primera vez para ver si esa diferencia le queda clara."
+  },
+  {
+    "nombre": "Vittorio Catino",
+    "texto": "En la entrega pasada me enfoqué en el inicio de sesión. Ahora entendí mejor para qué sirve el UID después de entrar: cada movimiento queda en el historial de esa persona. Lo que más me ayudó fue seguir un gasto desde el archivo hasta el total que aparece en Inicio. Lo más difícil de explicar fue por qué abrir el mismo archivo dos veces debe dejar el mismo saldo. Me faltó probar más formatos de estados de cuenta."
+  },
+  {
+    "nombre": "David Vela",
+    "texto": "Antes pensaba que tener listo el servicio de foto ya resolvía el perfil. En esta entrega vi la diferencia cuando pude elegir una imagen desde Ajustes y verla en el avatar. También entendí por qué el identificador que genera la app no servía como token de Firebase. Lo más difícil fue separar el permiso del teléfono, el registro del dispositivo y la recepción de una notificación. Como siguiente prueba, revisaría la entrega de un mensaje en un teléfono físico."
+  }
+]
